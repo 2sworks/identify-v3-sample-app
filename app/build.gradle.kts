@@ -17,7 +17,7 @@ val localProperties = Properties().apply {
 fun secret(envKey: String, propKey: String): String =
     System.getenv(envKey) ?: localProperties.getProperty(propKey) ?: ""
 
-val identifySdkVersion = (project.findProperty("identify.sdk.version") as? String) ?: "3.6.1"
+val identifySdkVersion = (project.findProperty("identify.sdk.version") as? String) ?: "3.6.2"
 
 android {
     namespace = "com.identify.sample"

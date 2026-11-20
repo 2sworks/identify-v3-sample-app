@@ -99,6 +99,7 @@ fun MainScreen(
                             SdkLanguage.EN -> com.identify.sdk.R.drawable.en_flag_ic
                             SdkLanguage.AZ -> com.identify.sdk.R.drawable.az_flag_ic
                             SdkLanguage.DE -> com.identify.sdk.R.drawable.de_flag_ic
+                            SdkLanguage.RU -> com.identify.sdk.R.drawable.ru_flag_ic
                         }
                         Image(
                             painter = painterResource(id = flagRes),
@@ -123,6 +124,7 @@ fun MainScreen(
                                             SdkLanguage.EN -> com.identify.sdk.R.drawable.en_flag_ic
                                             SdkLanguage.AZ -> com.identify.sdk.R.drawable.az_flag_ic
                                             SdkLanguage.DE -> com.identify.sdk.R.drawable.de_flag_ic
+                                            SdkLanguage.RU -> com.identify.sdk.R.drawable.ru_flag_ic
                                         }
                                         Image(painterResource(itemFlag), null, Modifier.size(20.dp))
                                     }

@@ -43,6 +43,7 @@ SdkConfig.Builder(baseApiUrl, turnKey)
 | `setThankYouEnabled(Boolean)` | `true` | Akış sonundaki teşekkür ekranını açar/kapatır. |
 | `setStepperEnabled(Boolean)` | `true` | Ekranların üstündeki adım göstergesini (stepper) açar/kapatır. |
 | `setBackButtonEnabled(Boolean)` | `true` | Akış genelinde geri gitmeyi açar/kapatır — hem sistem/donanım geri tuşu hem ekran içi geri butonları. `false` yapıldığında `SdkNavigator.navigateBack()` merkezi olarak no-op olur ve `IdentifyActivity` sistem geri tuşunu tüketir; kullanıcı akışı yalnızca `IdentifySdk.close()` ile veya akışı bitirerek terk edebilir. |
+| `setOrientationLock(OrientationLock)` | `PORTRAIT` | *3.6.2+.* SDK ekranlarının yönü. `PORTRAIT`: bütün SDK ekranları dikey; akış sürerken ekranı döndürmek, karanlık modu ya da yazı boyutunu değiştirmek akışı bozmaz. `UNSPECIFIED`: kilit yok, yön cihaza ve uygulamaya bırakılır. |
 | `setDocumentType(SelectedDocument)` | `null` (seçim ekranı gösterilir) | `ID_CARD` modülü aktifken `DocumentSelectionScreen`'i atlayıp doğrudan belirtilen belge akışına gider. `ID_CARD` → hologramsız `IdCardCombined` akışı, `PASSPORT` → pasaport akışı, `OTHER` → diğer belge akışı. **`SdkModule.ID_CARD_OVD`'den farklıdır** — `ID_CARD_OVD` hologram doğrulamalı (`Ovd`) akışa gider; bu alanla `ID_CARD` seçmek hologramsız akışa gider. `OTHER` seçildiğinde NFC modülü otomatik listeden çıkarılır (OTHER belge tipinde MRZ/NFC yok). Pasaport-only veya diğer-belge-only entegre eden partnerler için kullanılır. |
 | `setCustomModules(List<SdkModule>?)` | `null` (backend'in gönderdiği modüller) | Akışta hangi modüllerin çalışacağını client tarafında sabitler; backend'den gelen modül listesini geçersiz kılar. |
 
@@ -113,7 +114,9 @@ SdkConfig.Builder(baseUrl, turnKey)
 
 | Metod | Varsayılan | Açıklama |
 |---|---|---|
-| `setLanguage(SdkLanguage)` | `SdkLanguage.TR` | SDK ekranlarının dili. |
+| `setLanguage(SdkLanguage)` | `SdkLanguage.TR` | SDK ekranlarının dili: `TR`, `EN`, `DE`, `AZ`, `RU` (*3.6.2+.*). |
+| `setNetworkQualityIndicatorEnabled(Boolean)` | `true` | *3.6.2+.* Görüntülü görüşmede bağlantı kalitesi simgesi ve bağlantı zayıflayınca bir kez gösterilen "Bağlantınız zayıf" uyarısı. Kendi görüşme ekranınızda durumu `SdkHooks.onNetworkQualityChanged` ile alabilirsiniz. |
+| `setPipEnabled(Boolean)` | `false` | *3.6.2+.* Görüntülü görüşmede resim içinde resim (PiP). Yalnız canlı görüşme sırasında çalışır; PiP penceresindeki X görüşmeyi sonlandırmaz, görüşme bitince pencere tam ekrana döner. |
 | `setNfcDependency(NfcDependency)` | `null` | `idCard` modülü aktif değilse ve MRZ verisi belge taramasından elde edilemiyorsa NFC okuma için gereken MRZ verisini (belge no, doğum tarihi, son geçerlilik tarihi) client'tan sağlar. |
 | `setAddressDocumentListener(AddressDocumentListener)` | `null` | Adres doğrulama modülünde belge olaylarını dinlemek için. |
 | `setSnapshotMessage(String)` | `null` (varsayılan "Ekran görüntüsü alındı") | Canlı görüşmede agent ekran görüntüsü aldığında gösterilecek toast mesajı. |
