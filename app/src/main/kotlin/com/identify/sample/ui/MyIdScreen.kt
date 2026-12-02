@@ -60,6 +60,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.identify.sdk.IdentifySdk
 import com.identify.sdk.core.di.SdkViewModelFactory
 import com.identify.sdk.core.model.SdkErrorKey
+import com.identify.sdk.core.model.SdkScreen
 import com.identify.sdk.presentation.scan.DocumentScanViewModel
 import com.identify.sdk.presentation.selfie.CameraPreview
 import com.identify.sdk.ui.standard.scan.DocumentScanScreen

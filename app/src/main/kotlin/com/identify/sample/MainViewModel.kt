@@ -60,7 +60,7 @@ class MainViewModel(application: android.app.Application) : AndroidViewModel(app
      * ekranı yine render edilir). Bkz. [com.identify.sample.ui.SampleUiProvider] — PreparationScreen
      * ve SelfieScreen'i override edip diğer tüm ekranları StandardUiProvider'a delege ediyor.
      */
-    private val _useCustomUiProvider = MutableStateFlow(false)
+    private val _useCustomUiProvider = MutableStateFlow(true)
     val useCustomUiProvider = _useCustomUiProvider.asStateFlow()
 
     fun toggleCustomUiProvider() {
@@ -88,6 +88,9 @@ class MainViewModel(application: android.app.Application) : AndroidViewModel(app
     fun toggleCustomTts() {
         _useCustomTts.value = !_useCustomTts.value
     }
+
+    // İkinci TTS'in cold-start'ı her doğrulamada tekrarlanmasın diye uygulama ömrü boyunca tek örnek.
+    private val speechEngine by lazy { SampleSpeechEngine(getApplication()) }
 
     // Form Alanları
     val name = MutableStateFlow("")
@@ -277,11 +280,14 @@ class MainViewModel(application: android.app.Application) : AndroidViewModel(app
         }
 
         // TTS sesi (hız/ton/ses/motor) — "Özel TTS" toggle'ı açıkken. Kapalıyken SDK varsayılanı.
+        // Tek setSpeechConfig: [SampleSpeechEngine] üstlendiği mesajları kendi sesiyle okur
+        // (`true` döner), gerisini SDK kendi TTS'iyle okur. Bkz. docs/guidance-messages.md.
+        // Motor, cold-start her doğrulamada tekrarlanmasın diye [speechEngine] tek örneğinden gelir.
         Timber.i("startProcess: useCustomErrors=%s useCustomTts=%s", _useCustomErrors.value, _useCustomTts.value)
         if (_useCustomTts.value) {
             builder
                 .setTtsEnabled(true)
-                .setSpeechConfig(sampleSpeechConfig(activity, _currentLanguage.value))
+                .setSpeechConfig(sampleSpeechConfig(_currentLanguage.value, engine = speechEngine))
         }
 
         val config = builder.build()
@@ -360,6 +366,19 @@ class MainViewModel(application: android.app.Application) : AndroidViewModel(app
             if (_useCustomTts.value) {
                 installCustomGuidanceTexts(_currentLanguage.value)
             }
+        }
+        // Hata mesajları — anahtar → metin tablosu ve hataları okuma. Bkz. [SampleErrorMessages].
+        val language = _currentLanguage.value
+        // 1) Metni değiştir: SDK hatayı göstermeden önce sorar; `null` → SDK'nın metni kalır.
+        hooks.provideErrorMessageByKey = { error -> SampleErrorMessages.messageFor(error, language) }
+        // 2) Hatayı oku: ekrana yazıldığı anda, nihai metniyle.
+        hooks.onError = { error ->
+            SampleErrorMessages.onError(error)
+            // SDK hataları kendiliğinden seslendirmez; biz ortak ses sistemine veriyoruz (anahtarsız
+            // metin olduğu için [SampleSpeechEngine] okur). priority = false: tekrar/bekleme
+            // kuralları geçerli kalsın — kamera taramasında art arda gelen aynı hata kullanıcıyı
+            // sürekli bölmesin.
+            IdentifySdk.speak(error.message, error.screen)
         }
         Timber.i("startProcess: built hooks instance=%s", System.identityHashCode(hooks))
 

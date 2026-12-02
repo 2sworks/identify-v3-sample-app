@@ -157,10 +157,10 @@ fun SdkHooks.installCustomGuidanceTexts(language: SdkLanguage) {
  * Metnin NASIL okunacağını ayarlar: hız, ton, ses, motor, kapalı ekranlar ve isteğe bağlı
  * kendi ses motorunuz.
  */
-fun sampleSpeechConfig(context: Context, language: SdkLanguage): SdkSpeechConfig =
+fun sampleSpeechConfig(language: SdkLanguage, engine: SdkSpeechEngine?): SdkSpeechConfig =
     SdkSpeechConfig(
         // Kendi kayıtlarınızı çalmak için (bkz. SampleSpeechEngine). null = yalnızca SDK TTS'i.
-        engine = SampleSpeechEngine(context.applicationContext),
+        engine = engine,
         // Bu ekranlarda ses kapalı; ekrandaki yazı etkilenmez.
         disabledScreens = setOf(SdkScreen.INTRO),
         speechRate = 0.95f, // 1.0 normal; biraz yavaş okusun
