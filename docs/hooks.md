@@ -443,7 +443,7 @@ Hook ekranınız akışı ilerletmekten sorumludur. `onNext()` hiç çağrılmaz
 Hook içinde `LaunchedEffect`, `remember`, `viewModel()`, navigasyon vb. kullanabilirsiniz. Hook içeriği SDK'nın `NavHost`'u içinde render edilir.
 
 **Geri navigasyon hook içinde yönetilmez.**
-SDK, hook ekranı içinde geri tuşunu engellemez. Kullanıcı hook ekranından geri basarsa Compose Navigation bunu yönetir. Doğrusal bir akış istiyorsanız geri tuşunu devre dışı bırakmayı veya geri basıldığında `onNext()` çağırmayı düşünebilirsiniz.
+Geri tuşu açıkken (varsayılan) SDK hook ekranında geri tuşunu engellemez; kullanıcı geri basarsa Compose Navigation önceki ekrana döner. *3.6.3+:* `setBackButtonEnabled(false)` verilmişse sistem geri tuşu önceki ekrana götürmez; hook ekranınız kendi `BackHandler`'ını kurarsa o çalışır. Doğrusal bir akış istiyorsanız geri tuşunu kapatmayı veya geri basıldığında `onNext()` çağırmayı düşünebilirsiniz.
 
 **Hook ekranları engellememeli.**
 Composable body'de uzun süreli işlemlerden kaçının. Coroutine ve tek seferlik işler için `LaunchedEffect` kullanın.
