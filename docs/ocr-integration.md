@@ -4,10 +4,11 @@
 1. [Genel Mimari](#genel-mimari)
 2. [Tarama Modları](#tarama-modları)
 3. [Upload Sırası ve Zamanlaması](#upload-sırası-ve-zamanlaması)
-4. [UiState — Erişilebilir Veriler](#uistate--erişilebilir-veriler)
-5. [Tarama Ekranı Parametreleri](#tarama-ekranı-parametreleri)
-6. [Sesli Yönlendirme Mesajları](#sesli-yönlendirme-mesajları)
-7. [Sıkça Sorulan Sorular](#sıkça-sorulan-sorular)
+4. [Arka Yüzde Anne ve Baba Adı](#arka-yüzde-anne-ve-baba-adı)
+5. [UiState — Erişilebilir Veriler](#uistate--erişilebilir-veriler)
+6. [Tarama Ekranı Parametreleri](#tarama-ekranı-parametreleri)
+7. [Sesli Yönlendirme Mesajları](#sesli-yönlendirme-mesajları)
+8. [Sıkça Sorulan Sorular](#sıkça-sorulan-sorular)
 
 ---
 
@@ -59,8 +60,9 @@ Kamera açılır
     │
     └─▶ [ARKA YÜZÜ YAKALA]
             ├─ MRZ parse edilir
+            ├─ 3.6.3+: Anne/baba adı okunmamışsa arka yüz reddedilir (bkz. Arka Yüzde Anne ve Baba Adı)
             ├─ INSTANT UPLOAD #3 → scanner_mrz_data (MRZ anahtar verisi)
-            └─ INSTANT UPLOAD #4 → idBack (MRZ ile birlikte)
+            └─ INSTANT UPLOAD #4 → idBack (MRZ ve anne/baba adıyla birlikte)
 ```
 
 **Toplam istek sayısı:** 4 ayrı HTTP isteği (ön + portre + MRZ verisi + arka)
@@ -119,6 +121,33 @@ Standard OCR comparison akışı:
         ├─ deneme < 3 → uyarı göster, yeniden tara
         └─ deneme == 3 → zorla kabul et, devam et
 ```
+
+---
+
+## Arka Yüzde Anne ve Baba Adı
+
+*3.6.3+.* Kimlik kartının arka yüzündeki anne adı ve baba adı varsayılan olarak okunur ve arka yüz
+yüklemesiyle sunucuya gider (`idMotherNameOcr`, `idFatherNameOcr`).
+
+- **Otomatik çekim** iki ad da okunmadan yapılmaz. Ad parmakla kapatılmışsa ya da okunamıyorsa
+  ekranda "Kimlik alanları okunamadı." uyarısı kalır.
+- **Manuel çekimde** ad okunamamışsa arka yüz reddedilir: kimlik olmayan nesnedeki gibi
+  `nonIdWarning` uyarısı gelir ("Anne adı okunamadı, geçersiz kimlik" / "Baba adı okunamadı,
+  geçersiz kimlik"; metin `nonIdWarningMessage`'da), yükleme yapılmaz, cihaz hata sayacı
+  (`setOcrExceptionCount`) bir artar ve kullanıcı arka yüzü yeniden çeker. Kendi ekranından
+  `DocumentScanViewModel.onBackCaptured`'ı çağıran entegrasyonda adlar verilen OCR metninden
+  okunur, aynı kural geçerlidir; yalnız MRZ satırlarını veriyorsanız ayarı kapatın.
+- Hologramlı kimlik (OVD) akışı etkilenmez.
+
+Anne/baba adının okunmasını istemeyen kurum ayarı kapatır:
+
+```kotlin
+SdkConfig.Builder(baseApiUrl, turnKey)
+    .setReadsParentNames(false)
+```
+
+Kapalıyken iki ad beklenmez ve okunmaz, sunucuya boş gider, kimlik bu yüzden reddedilmez. MRZ ve
+ön yüz eskisi gibi okunur.
 
 ---
 

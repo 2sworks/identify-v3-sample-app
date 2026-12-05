@@ -85,7 +85,7 @@ DocumentScanScreen(
 Composition'a girdiğinde `startScanning()` çağırır. Mevcut yüzün görseli dolunca `onNext`'i
 çağırır. Composition'dan çıkınca kamerayı unbind eder ve analyzer'ı temizler.
 
-### `DocumentScanViewModel` fonksiyonları (SDK 3.5.5)
+### `DocumentScanViewModel` fonksiyonları (SDK 3.5.5+)
 
 ViewModel'i yalnızca `viewModel(factory = SdkViewModelFactory)` ile alabilirsiniz.
 
@@ -115,7 +115,7 @@ ViewModel'i yalnızca `viewModel(factory = SdkViewModelFactory)` ile alabilirsin
 | `isUploading` | Upload sürüyor mu |
 | `comparisonWarning` | Backend OCR karşılaştırma uyarısı (3. uyarıda SDK otomatik kabul eder) |
 | `comparisonErrors` | Upload/doğrulama hataları listesi |
-| `nonIdWarning` | Karede kimlik kartı bulunamadı |
+| `nonIdWarning` | Karede kimlik kartı bulunamadı; *3.6.3+* manuel çekimde arka yüzde anne/baba adı okunamadığında da gelir. Sebep `nonIdWarningMessage`'da |
 | `canProceed` | İki yüz de tamam → "Devam Et" aktif edilebilir |
 
 `guidanceMessage`, `scanErrorMessage` ve `manualFallbackEnabled` alanlarını `DocumentScanScreen`
@@ -191,7 +191,7 @@ val canFinish = mode == CaptureMode.BACK &&
 
 ## Tam örnek
 
-Aşağıdaki kod SDK **3.5.5** ile derlenmiştir ve sample app'te
+Aşağıdaki kod SDK **3.6.3** ile derlenmiştir ve sample app'te
 [`MySingleScreenIdScreen.kt`](../app/src/main/kotlin/com/identify/sample/ui/MySingleScreenIdScreen.kt)
 olarak bulunur. Numaralı yorumlar (1)–(6) akıştaki adımlara karşılık gelir.
 
@@ -259,6 +259,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -467,7 +468,8 @@ fun MySingleScreenIdScreen(onNext: () -> Unit, onBack: () -> Unit) {
         AlertDialog(
             onDismissRequest = {},
             title = { Text("Hata") },
-            text = { Text("Kimlik kartı algılanamadı, lütfen tekrar deneyin.") },
+            // Sebep SDK'dan gelir: kimlik algılanamadı ya da (3.6.3+) anne/baba adı okunamadı.
+            text = { Text(uiState.nonIdWarningMessage ?: stringResource(com.identify.sdk.R.string.id_not_detected)) },
             confirmButton = {
                 TextButton(onClick = {
                     viewModel.clearNonIdWarning()
@@ -659,12 +661,12 @@ Yalnızca çerçeve **rengini** değiştirmek istiyorsanız buna gerek yok. `Doc
 
 | Durum | Nasıl anlarsınız | SDK ne yapmış olur | Sizin yapacağınız |
 |---|---|---|---|
-| Karede kimlik yok | `nonIdWarning == true` | `isScanning = false`, görsel kaydedilmez | `clearNonIdWarning()` → `startSide(mode)` |
+| Karede kimlik yok ya da (*3.6.3+*, manuel çekimde) arka yüzde anne/baba adı okunamadı | `nonIdWarning == true`, sebep `nonIdWarningMessage` | `isScanning = false`, görsel kaydedilmez | Sebebi gösterin, `clearNonIdWarning()` → `startSide(mode)` |
 | Ehliyet / pasaport tutuldu | `isScanning == false`, görsel `null`, dialog alanı yok | Tarama durdurulur, hata mesajı `DocumentScanScreen`'de gösterilir, kendiliğinden devam etmez | ~2 sn sonra `startSide(mode)` (örnekteki (3) `stalled` efekti) |
 | OCR uyuşmazlığı | `comparisonWarning != null`, state `COMPARISON_WARNING` | 3. uyarıda otomatik `SUCCESS` sayar | `clearComparisonWarning()` → `startSide(mode)` |
 | Upload / doğrulama hatası | `comparisonErrors != null` | Upload biter, yüzün state'i güncellenmeyebilir | `clearErrors()` → `startSide(mode)` (**`prepareForCapture` şart**, 3. kural) |
 | Otomatik yakalama zorlanıyor | `manualFallbackEnabled == true` | `DocumentScanScreen` "Manuel Çek" butonunu kendisi gösterir | — |
-| İçerik eksik (TCKN, MRZ vb.) | `scanErrorMessage` dolu, `isScanning == true` | `DocumentScanScreen` mesajı gösterir, taramaya devam eder | — |
+| İçerik eksik (TCKN, MRZ, *3.6.3+* otomatik çekimde arka yüzde anne/baba adı vb.) | `scanErrorMessage` dolu, `isScanning == true` | `DocumentScanScreen` mesajı gösterir, taramaya devam eder | — |
 
 ---
 

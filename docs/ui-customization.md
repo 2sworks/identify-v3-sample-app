@@ -510,7 +510,8 @@ val state by viewModel.uiState  // DocumentScanViewModel.DocumentScanUiState
 | `guidanceMessage` | `String` | Anlık kılavuz mesajı |
 | `scanErrorMessage` | `String?` | Hata açıklaması (`id_not_detected` vb.) |
 | `comparisonWarning` | `String?` | Form eşleşme uyarısı |
-| `nonIdWarning` | `Boolean` | Kimlik dışı nesne algılandı uyarısı |
+| `nonIdWarning` | `Boolean` | Kimlik algılanamadı uyarısı. *3.6.3+:* Manuel çekimde ya da `onBackCaptured`'da arka yüzde anne/baba adı okunamadığında da gelir (`setReadsParentNames`). Metni `nonIdWarningMessage`'dan gösterin. |
+| `nonIdWarningMessage` | `String?` | *3.6.1+.* `nonIdWarning`'in sebebi; SDK'nın dil dosyasından gelir, `provideErrorMessageByKey` uygulanmıştır. |
 | `manualFallbackEnabled` | `Boolean` | Manuel çek butonu aktif mi |
 | `isUploading` | `Boolean` | Upload sürüyor |
 | `canProceed` | `Boolean` | Her iki yüz hazır ve akış ilerleyebilir |

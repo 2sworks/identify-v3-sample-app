@@ -73,6 +73,7 @@ SdkConfig.Builder(baseUrl, turnKey)
 | Metod | Varsayılan | Açıklama |
 |---|---|---|
 | `setAutoCapture(Boolean)` | `true` | OCR (kimlik kartı/pasaport) ve OVD ekranlarında fotoğrafın otomatik olarak (belge/hologram algılandığında) çekilip çekilmeyeceğini belirler. `false` yapılırsa otomatik algılama devre dışı kalır, kullanıcı yalnızca manuel çek butonuyla fotoğraf çekebilir — buton, normalde 8-10 saniyelik fallback beklemesi olmadan **baştan aktif** olur (`DocumentScanViewModel`/`OvdViewModel`). V2'deki otomatik çekim davranışının karşılığıdır. |
+| `setReadsParentNames(Boolean)` | `true` | *3.6.3+.* T.C. kimlik kartının arka yüzündeki anne ve baba adının okunması. Açıkken arka yüz iki ad okunmadan otomatik çekilmez; manuel çekimde adlar okunamazsa arka yüz reddedilir ve yeniden çekim istenir (`nonIdWarning`, metni `nonIdWarningMessage`). Adlar sunucuya `idMotherNameOcr` / `idFatherNameOcr` olarak gider. `false` verilirse adlar beklenmez ve okunmaz, sunucuya boş gider; kimlik bu yüzden reddedilmez. MRZ ve ön yüz okuması değişmez. Hologramlı kimlik (OVD) akışı etkilenmez. |
 
 ---
 
