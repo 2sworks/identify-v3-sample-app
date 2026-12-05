@@ -709,10 +709,12 @@ val viewModel: AddressViewModel = viewModel(factory = SdkViewModelFactory)
 | `selectedFileUri` | `State<Uri?>` | Seçilen belge URI'ı |
 | `selectedFileType` | `State<String?>` | `"pdf"` veya `"image"` |
 | `isLoading` | `State<Boolean>` | Upload sürüyor |
-| `error` | `State<String?>` | Hata mesajı |
+| `error` | `State<String?>` | Hata mesajı: sunucu ya da bağlantı hatası veya kabul edilmeyen dosya. Dosya seçilince ya da kaldırılınca ve Devam'a yeniden basılınca temizlenir. Hazır ekran butonun üstünde gösterir |
 | `canContinue` | `State<Boolean>` | Adres + dosya seçildi ve yükleme yok |
 
-**Public Metodlar:** `onAddressChanged(text)`, `onFileSelected(uri, type)`, `onContinueClicked()`
+**Public Metodlar:** `onAddressChanged(text)`, `onFileSelected(uri, type)`, `onClearFile()`, `onContinue(context, onSuccess)`
+
+*3.6.3+:* `onContinue` dosyayı arka planda okur; yükleme gövdesi de arka planda hazırlanır. Boyut sınırı yalnız PDF'te var: PDF olduğu gibi (base64, ~4/3 büyüyerek) gönderildiği için 15 MB'den büyüğü okunmadan reddedilir. Sunucunun gövde sınırı (`request_max_body_size`, N MB) daha darsa PDF sınırı base64 payı düşülmüş değerdir: (3N−1)/4 MB, ör. 8 → 5 MB. Görselde boyut sınırı yok: en uzun kenarı 600 px'e küçültülüp JPEG olarak gönderilir, büyük fotoğraf da tam çözünürlükte belleğe alınmaz. Çözülemeyen görsel (TIFF, bozuk dosya) ve okunamayan dosya yüklenmez. Her ret `error`'a yazılır ve `UNEXPECTED_ERROR` anahtarıyla bildirilir. Kendi ekranınızda `error`'ı gösterin. Hazır ekranın galeri seçicisi yalnız JPEG, PNG, WEBP ve HEIC/HEIF ister; kendi dosya seçicinizde TIFF sunmayın: Android TIFF çözemez. Yükleme sürerken ekrandan çıkılırsa (istek iptali) hata bildirilmez.
 
 ---
 
