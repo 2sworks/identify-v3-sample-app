@@ -695,6 +695,19 @@ val callState by viewModel.callState.collectAsState()  // AgentCallState (sealed
 | `AgentCallState.ConnectionLost` | Bağlantı kesildi |
 | `AgentCallState.MissedCall` | Temsilci cevap vermedi |
 
+**Kamera ve mikrofon izni** *3.6.3+*
+
+Hazır görüşme ekranı açılınca kamera ve mikrofon iznini ister. İzin verilmezse ya da daha önce kalıcı reddedilmişse "İzin Gerekli" penceresi çıkar ("İptal Et" / "Ayarlara Git"); iki izin de eksikse pencereler sırayla gelir. "İptal Et" akışı bitirmez, kullanıcı beklemeye devam eder.
+
+Kendi görüşme ekranınızda bunu siz yaparsınız:
+
+- `onAcceptCall()` izin istemez ve izne bakmaz; izin yokken çağrılırsa görüşme başlar ama temsilciye görüntü ve ses gitmez. Önce izni alın, sonra çağırın.
+- Kalıcı reddedilmiş izinde Android sistem penceresini göstermez, istek hemen "reddedildi" döner. Uyarı penceresi olmadan kabul düğmesi sessizce hiçbir şey yapmaz.
+- Cevap ekranı gizli projede (`hide_call_answer_screen`) izin yoksa çağrı kendiliğinden kabul edilmez; ekrana `AgentCallState.IncomingCall` gelir, kullanıcı izni verip kabul düğmesine (`onAcceptCall`) basar.
+- Pencere metinleri SDK'da hazır: `permission_required_title`, `camera_permission_denied`, `mic_permission_denied`, `permission_go_to_settings`, `permission_cancel`.
+
+Örnek: [`MyAgentCallScreen.kt`](../app/src/main/kotlin/com/identify/sample/ui/MyAgentCallScreen.kt).
+
 ---
 
 ### AddressViewModel
