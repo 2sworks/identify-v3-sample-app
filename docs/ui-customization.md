@@ -684,7 +684,7 @@ LaunchedEffect(state.outcome) {
 
 ```kotlin
 val viewModel: AgentCallViewModel = viewModel(factory = SdkViewModelFactory)
-val callState by viewModel.callState.collectAsState()  // AgentCallState (sealed)
+val uiState by viewModel.uiState.collectAsState()  // AgentCallState (sealed)
 ```
 
 | State | Açıklama |
