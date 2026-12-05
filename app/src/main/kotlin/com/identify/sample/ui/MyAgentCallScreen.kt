@@ -2,6 +2,7 @@ package com.identify.sample.ui
 
 import android.Manifest
 import android.content.pm.PackageManager
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -51,6 +52,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -89,6 +91,13 @@ import com.identify.sdk.ui.standard.agentcall.VideoRenderer
  * imzasını çözebilmek için `app/build.gradle.kts`'e `io.github.webrtc-sdk:android` eklendi;
  * `MySelfieScreen` için CameraX'te yapılanın aynısı (bkz. `docs/dependencies.md`).
  *
+ * ## Sonlandır kilidi (3.6.3+)
+ *
+ * Panelde Sonlandır kilidi kullanan kurulumlarda temsilci kararı kaydedince `isEndCallEnabled`
+ * `false` olur: müşteri görüşmeyi kendisi bitiremez, `endCall()` hiçbir şey göndermez. Bu ekran
+ * görüşmedeki kapat düğmesini pasifleştirir ve görüşme sürerken geri tuşunu yutar. Kilit ViewModel
+ * ömrü boyunca sürer; görüşme dışındaki düğmeler (beklemedeki "Çık") buna bağlanmaz.
+ *
  * [SampleUiProvider]'daki `AgentCallScreen(...)` override'ı bu ekranı kullanıyor.
  */
 @Suppress("UNUSED_PARAMETER")
@@ -96,6 +105,10 @@ import com.identify.sdk.ui.standard.agentcall.VideoRenderer
 fun MyAgentCallScreen(onNext: () -> Unit, onBack: () -> Unit) {
     val viewModel: AgentCallViewModel = viewModel(factory = SdkViewModelFactory)
     val state by viewModel.uiState.collectAsState()
+    // 3.6.3+: Panelin Sonlandır kilidi. Kilit yalnız görüşme sürerken uygulanır: kapat düğmesi
+    // pasifleşir, geri tuşu yutulur (yutulmazsa görüşme ekranı kapanırdı). Beklemedeki "Çık" buna bağlanmaz.
+    val isEndCallEnabled by viewModel.isEndCallEnabled.collectAsState()
+    BackHandler(enabled = state is AgentCallState.InCall && !isEndCallEnabled) {}
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
 
@@ -134,6 +147,7 @@ fun MyAgentCallScreen(onNext: () -> Unit, onBack: () -> Unit) {
                 onToggleMic = { viewModel.toggleMic() },
                 onSwitchCamera = { viewModel.switchCamera() },
                 onSetAudioDevice = { viewModel.setAudioDevice(it) },
+                isEndCallEnabled = isEndCallEnabled,
                 onEndCall = { viewModel.endCall() }
             )
 
@@ -243,6 +257,7 @@ private fun InCallPanel(
     onToggleMic: () -> Unit,
     onSwitchCamera: () -> Unit,
     onSetAudioDevice: (AudioDeviceType) -> Unit,
+    isEndCallEnabled: Boolean,
     onEndCall: () -> Unit
 ) {
     // EglBase context ve ses cihazı listesi SDK'nın WebRtcManager'ından gelir.
@@ -335,6 +350,7 @@ private fun InCallPanel(
                 icon = Icons.Default.CallEnd,
                 description = "Görüşmeyi bitir",
                 background = Color(0xFFDC2626),
+                enabled = isEndCallEnabled,
                 onClick = onEndCall
             )
         }
@@ -379,14 +395,16 @@ private fun CallControl(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     description: String,
     background: Color,
+    enabled: Boolean = true,
     onClick: () -> Unit
 ) {
     Box(
         modifier = Modifier
             .size(56.dp)
+            .alpha(if (enabled) 1f else 0.35f)
             .clip(CircleShape)
             .background(background)
-            .clickable(onClick = onClick),
+            .clickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
         Icon(icon, contentDescription = description, tint = Color.White)

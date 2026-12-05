@@ -695,6 +695,32 @@ val callState by viewModel.callState.collectAsState()  // AgentCallState (sealed
 | `AgentCallState.ConnectionLost` | Bağlantı kesildi |
 | `AgentCallState.MissedCall` | Temsilci cevap vermedi |
 
+**Panelin Sonlandır kilidi (`isEndCallEnabled`)** *3.6.3+*
+
+Sunucuda `AGENT_STATUS_SELECTION_BLOCKING=1` olan kurulumlarda temsilci kararı kaydedince panel Sonlandır kilidini gönderir. Kilit gelince müşteri görüşmeyi kendisi bitiremez; görüşmeyi temsilci statü seçip kendisi bitirir.
+
+| Üye | Tip | Açıklama |
+|-----|-----|----------|
+| `isEndCallEnabled` | `StateFlow<Boolean>` | `false`: müşteri görüşmeyi bitiremez. Varsayılan `true`. |
+
+- Kilitliyken `endCall()` panele hiçbir şey göndermez; gönderseydi panel kayıtlı kararı "müşteri sonlandırdı" statüsüyle ezerdi.
+- Kilit görüşme ekranı ViewModel'inin ömrü boyunca sürer (aynı ekranda gelen sonraki görüşmede de); yeni KYC oturumunda yeni ViewModel açık başlar.
+- Kilit yalnız görüşme sürerken (`AgentCallState.InCall`) uygulanır: kapat düğmesi pasif olur, geri tuşu yutulur. Görüşme dışındaki düğmeleri (ör. beklemedeki çıkış) `isEndCallEnabled`'a bağlamayın; görüşme dışında akıştan çıkarmak için `IdentifySdk.close()` kullanın.
+
+```kotlin
+val state by viewModel.uiState.collectAsState()
+val isEndCallEnabled by viewModel.isEndCallEnabled.collectAsState()
+val locked = state is AgentCallState.InCall && !isEndCallEnabled   // kilit yalnız görüşme sürerken
+
+BackHandler(enabled = locked) {}   // kilitliyken geri tuşu yutulur
+
+if (state is AgentCallState.InCall) {
+    Button(onClick = { viewModel.endCall() }, enabled = isEndCallEnabled) {
+        Text("Görüşmeyi bitir")
+    }
+}
+```
+
 ---
 
 ### AddressViewModel
