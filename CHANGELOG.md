@@ -5,8 +5,6 @@
 ### Yeni
 - Ekran görüntüsü ve ekran kaydı koruması eklendi (`setScreenCaptureProtectionEnabled`, varsayılan kapalı).
 - Kimlik arka yüzünde anne ve baba adı okunmadan arka yüz tamamlanmıyor (`setReadsParentNames(false)` ile kapatılabilir).
-- Randevulu görüntülü görüşme eklendi: müşteri gün ve saat seçip randevu alabiliyor, saatini değiştirebiliyor ya da iptal edebiliyor; saati yaklaşınca “Randevuya Katıl” çıkıyor.
-- Randevu hakkı kalmayınca “İşlem hakkınız kalmadı” penceresi gösteriliyor.
 - Canlılık kontrollü selfie’de video kaydı eklendi (varsayılan kapalı).
 - İşaret dili bilen temsilci yoksa bekleme ekranında bilgi penceresi gösteriliyor.
 - Görüşme ekranı açılınca kamera ve mikrofon izni isteniyor; verilmezse “İzin Gerekli” uyarısı çıkıyor.
@@ -35,7 +33,6 @@
 
 ### Entegrasyon notları
 - `ModuleFailureReason`’a `NO_SIGN_LANGUAGE_AGENT` eklendi; `else` dalı olmayan `when` kullanan kodda yeni dal eklenmeli.
-- Kendi arayüzünü kullananlar randevu için `supportsAppointmentFlow = true` verip randevu ekranlarını çizmeli.
 - Adres belgesinde okuma hataları `UNEXPECTED_ERROR` ile bildirilir.
 
 ## 3.6.2

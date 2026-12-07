@@ -95,8 +95,7 @@ object SampleErrorMessages {
                 // ör. analytics.log("identify_comparison_failed", error.screen.name)
             }
             SdkErrorKey.CALL_MISSED -> {
-                // Temsilci bağlanmadı. Ekranı SDK (ya da kendi görüşme ekranınız) gösteriyor;
-                // ör. kullanıcıya randevu önermek için kendi akışınızı burada tetikleyebilirsiniz.
+                // Temsilci bağlanmadı. Ekranı SDK (ya da kendi görüşme ekranınız) gösteriyor.
             }
             SdkErrorKey.CALL_CONNECTION_LOST -> {
                 // Görüşmede bağlantı koptu; SDK kendiliğinden yeniden bağlanmayı dener.
