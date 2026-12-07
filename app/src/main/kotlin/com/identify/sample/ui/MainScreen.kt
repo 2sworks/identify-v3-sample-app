@@ -5,6 +5,7 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -582,6 +583,9 @@ fun ModuleSelectionScreen(activity: android.app.Activity, viewModel: MainViewMod
     val activeModules by viewModel.activeModules.collectAsState()
     val moduleOrder by viewModel.moduleOrder.collectAsState()
     val isEditMode by viewModel.isEditMode.collectAsState()
+
+    // Sistem geri tuşu da sol üstteki ok gibi sayfayı kapatır; yakalanmazsa uygulamadan çıkılır.
+    BackHandler(onBack = onClose)
 
     Surface(modifier = Modifier.fillMaxSize(), color = Color.White) {
         Column(modifier = Modifier.fillMaxSize().padding(24.dp)) {

@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -483,6 +484,8 @@ private fun IdCameraOverlay(viewModel: DocumentScanViewModel, onBack: () -> Unit
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
                 .background(Color(0xFF0B1120).copy(alpha = 0.92f))
+                // Arka plan gezinme çubuğunun altına uzanır, yazı ve "Manuel Çek" çubuğun üstünde kalır.
+                .navigationBarsPadding()
                 .padding(horizontal = 24.dp, vertical = 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
@@ -587,6 +590,8 @@ private fun IdCameraOverlayCustomGuide(viewModel: DocumentScanViewModel, onBack:
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
                 .background(Color(0xFF0B1120).copy(alpha = 0.92f))
+                // Arka plan gezinme çubuğunun altına uzanır, yazı ve "Manuel Çek" çubuğun üstünde kalır.
+                .navigationBarsPadding()
                 .padding(horizontal = 24.dp, vertical = 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {

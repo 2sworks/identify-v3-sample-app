@@ -35,7 +35,8 @@ object SampleErrorMessages {
     private val tr: Map<SdkErrorKey, String> = mapOf(
         // Belge tarama (cihazda yakalanır)
         SdkErrorKey.DOCUMENT_NOT_DETECTED to "Lütfen T.C. kimlik kartınızı gösterin.",
-        SdkErrorKey.DOCUMENT_CONTENT_MISSING to "Kartın tamamı çerçevede ve net olsun; yansıma olmamalı.",
+        // DOCUMENT_CONTENT_MISSING bilerek yok: SDK anne/baba adı okunamadığında arka yüzü de bu anahtarla
+        // reddeder; buraya metin yazılırsa o sebep ("Anne adı okunamadı…") ekranda görünmez.
 
         // Sunucu karşılaştırması — ekrana göre farklı metin için aşağıdaki [byScreenTr]'ye bakın
         SdkErrorKey.COMPARISON_FAILED to "Bilgiler doğrulanamadı, lütfen tekrar deneyin.",

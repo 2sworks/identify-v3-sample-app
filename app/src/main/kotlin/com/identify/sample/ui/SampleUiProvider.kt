@@ -12,8 +12,9 @@ import com.identify.sdk.ui.standard.StandardUiProvider
  * [StandardUiProvider] instance'ı tutun, yalnızca değiştirmek istediğiniz ekran(lar)ı override edin,
  * geri kalan her ekranı tek satırlık bir çağrıyla ona delege edin.
  *
- * Bu demo [PreparationScreen], [SelfieScreen], [NfcScreen] ve [DocumentCombinedScreen]'i override
- * ediyor; diğer tüm ekranlar doğrudan SDK'nın kendi UI'ına düşüyor.
+ * Bu demo [PreparationScreen], [DocumentCombinedScreen], [SelfieScreen], [NfcScreen], [AgentCallScreen]
+ * ve [LivenessScreen]'i kendi ekranlarıyla override ediyor; diğer tüm ekranlar SDK'nın kendi UI'ına
+ * devrediliyor.
  *
  * ---
  * ## `onNext` neden bazı metodlarda var, bazılarında yok?
@@ -105,9 +106,9 @@ class SampleUiProvider : SdkUiProvider {
     @Composable
     override fun DocumentSelectionScreen(onBack: () -> Unit) = standard.DocumentSelectionScreen(onBack)
 
-    // Özel — MySingleScreenIdScreen'e bakın: panele dönmeden, tek ekranda ön+arka yüz çekimi; tarama
+    // Özel — MyIdScreen'e bakın: ön/arka yüz seçimli panel ve kendi tarama görünümümüz.
+    // Panele dönmeden tek ekranda ön+arka yüz çekimi için MySingleScreenIdScreen(...) çağırın; tarama
     // adımında çerçeve/ROI SDK'nın DocumentScanScreen'inden (docs/id-card-single-screen-capture.md).
-    // Panel'li (ön/arka kart seçimli) akış için MyIdScreen(...) çağırın.
     @Composable
     override fun DocumentCombinedScreen(onNext: () -> Unit, onBack: () -> Unit) {
         MyIdScreen(onNext = onNext, onBack = onBack)

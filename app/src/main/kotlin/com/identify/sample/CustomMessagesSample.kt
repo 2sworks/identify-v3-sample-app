@@ -41,7 +41,7 @@ fun SdkHooks.installCustomErrorMessages(language: SdkLanguage) {
     provideErrorMessageByKey = { error: SdkError ->
         when (error.key) {
             SdkErrorKey.CONNECTION_ERROR -> language.pick(
-                tr = "İnternet bağlantınızı kontrol edip tekrar deneyinnn.",
+                tr = "İnternet bağlantınızı kontrol edip tekrar deneyin.",
                 en = "Please check your internet connection and try again.",
             )
 
