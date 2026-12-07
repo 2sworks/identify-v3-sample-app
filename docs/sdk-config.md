@@ -73,6 +73,7 @@ SdkConfig.Builder(baseUrl, turnKey)
 | Metod | Varsayılan | Açıklama |
 |---|---|---|
 | `setAutoCapture(Boolean)` | `true` | OCR (kimlik kartı/pasaport) ve OVD ekranlarında fotoğrafın otomatik olarak (belge/hologram algılandığında) çekilip çekilmeyeceğini belirler. `false` yapılırsa otomatik algılama devre dışı kalır, kullanıcı yalnızca manuel çek butonuyla fotoğraf çekebilir — buton, normalde 8-10 saniyelik fallback beklemesi olmadan **baştan aktif** olur (`DocumentScanViewModel`/`OvdViewModel`). V2'deki otomatik çekim davranışının karşılığıdır. |
+| `setReadsParentNames(Boolean)` | `true` | *3.6.3+.* T.C. kimlik kartının arka yüzündeki anne ve baba adının okunması. Açıkken arka yüz iki ad okunmadan otomatik çekilmez; manuel çekimde adlar okunamazsa arka yüz reddedilir ve yeniden çekim istenir (`nonIdWarning`, metni `nonIdWarningMessage`). Adlar sunucuya `idMotherNameOcr` / `idFatherNameOcr` olarak gider. `false` verilirse adlar beklenmez ve okunmaz, sunucuya boş gider; kimlik bu yüzden reddedilmez. MRZ ve ön yüz okuması değişmez. Hologramlı kimlik (OVD) akışı etkilenmez. |
 
 ---
 
@@ -100,6 +101,7 @@ SdkConfig.Builder(baseUrl, turnKey)
 | `setSecretKeyBase64(String)` | `null` (şifreli MRZ desteği kapalı) | Backend'den gelen şifreli MRZ alanlarını (birthday, serial_number, expire_date) çözmek için kullanılan Base64 kodlanmış AES-256-CBC secret key. |
 | `setSocketSecretKey(String)` | `null` | WebSocket bağlantısı için HMAC-SHA1 imzalama key'i (`socket_auth=1` ise zorunlu). Legacy SDK'daki `SOCKET_SECRET_KEY` ile aynı. |
 | `setLoggerSecretKey(String)` | `null` | Log gönderimi için secret key. |
+| `setScreenCaptureProtectionEnabled(Boolean)` | `false` | *3.6.3+.* SDK ekranlarında ekran görüntüsü ve ekran kaydı koruması. Açıkken SDK akışı ekrandayken SDK'nın gösterdiği her şey (SDK'ya verdiğiniz kendi ekranlarınız ve SDK'nın açtığı pencereler dahil) ekran görüntüsünde, ekran kaydında, ekran yansıtmada ve son uygulamalar listesindeki küçük resimde görünmez; kullanıcı ekranda her şeyi normal görür. Akış bitince uygulamanızın ekranlarına dokunulmaz. SDK test ve üretim ortamını kendisi ayırt etmez; bu ayrımı ayarla siz yaparsınız. Akış içinde kendi Activity'nizi açarsanız korumayı o Activity'de kendiniz koyun; sistemin dosya seçicisi kapsam dışıdır. |
 
 ```kotlin
 SdkConfig.Builder(baseUrl, turnKey)

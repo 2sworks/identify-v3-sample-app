@@ -53,11 +53,13 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.identify.sdk.IdentifySdk
+import com.identify.sdk.R as IdentifyR
 import com.identify.sdk.core.di.SdkViewModelFactory
 import com.identify.sdk.core.model.SdkErrorKey
 import com.identify.sdk.core.model.SdkScreen
@@ -223,10 +225,12 @@ private fun IdScreenBase(
     if (uiState.nonIdWarning) {
         AlertDialog(
             onDismissRequest = { viewModel.clearNonIdWarning(); showCamera = false },
-            title = { Text("Hata") },
-            text = { Text("Kimlik kartı algılanamadı, lütfen tekrar deneyin.") },
+            title = { Text(stringResource(IdentifyR.string.error)) },
+            // Sebep SDK'dan gelir: kimlik algılanamadı ya da (3.6.3+) arka yüzde anne/baba adı
+            // okunamadı. Metin kendi strings.xml'inizdeki aynı anahtarla değiştirilebilir.
+            text = { Text(uiState.nonIdWarningMessage ?: stringResource(IdentifyR.string.id_not_detected)) },
             confirmButton = {
-                TextButton(onClick = { viewModel.clearNonIdWarning(); showCamera = false }) { Text("Tamam") }
+                TextButton(onClick = { viewModel.clearNonIdWarning(); showCamera = false }) { Text(stringResource(IdentifyR.string.ok)) }
             }
         )
     }

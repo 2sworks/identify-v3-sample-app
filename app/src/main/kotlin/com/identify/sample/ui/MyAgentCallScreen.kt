@@ -1,7 +1,13 @@
 package com.identify.sample.ui
 
 import android.Manifest
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
+import android.provider.Settings
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -43,6 +49,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -51,15 +58,21 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.identify.sdk.IdentifySdk
+import com.identify.sdk.R as IdentifyR
 import com.identify.sdk.core.di.SdkViewModelFactory
 import com.identify.sdk.core.webrtc.AudioDeviceType
 import com.identify.sdk.presentation.agentcall.AgentCallState
@@ -76,8 +89,12 @@ import com.identify.sdk.ui.standard.agentcall.VideoRenderer
  * - **Navigasyonu ViewModel yapar.** Görüşme tamamlandığında `AgentCallViewModel` bir sonraki
  *   modüle kendisi geçer, bu yüzden bu ekran `onNext()` çağırmaz (imza uyumu için parametre
  *   duruyor). `onBack` yalnızca cevapsız çağrıdan çıkış için kullanılır.
- * - **Kamera + mikrofon izni kabul öncesinde alınır.** `onAcceptCall()` izinler verilmeden
- *   çağrılırsa görüşme başlatılamaz.
+ * - **Kamera + mikrofon izni ekran açılınca istenir.** `onAcceptCall()` izin istemez ve izne
+ *   bakmaz; izin yokken çağrılırsa görüşme başlar ama temsilciye görüntü ve ses gitmez. Bu yüzden
+ *   izin önce alınır. Verilmezse ya da daha önce kalıcı reddedilmişse "İzin Gerekli" penceresi
+ *   çıkar ("İptal Et" / "Ayarlara Git"); hazır görüşme ekranının (3.6.3+) davranışıyla aynı.
+ *   Kalıcı reddedilmiş izinde Android sistem penceresini hiç göstermediği için bu pencere olmadan
+ *   "Görüşmeyi Kabul Et" sessizce hiçbir şey yapmaz.
  * - **Video karelerini SDK'nın `VideoRenderer`'ı çizer.** `SurfaceViewRenderer` yaşam döngüsünü
  *   (init/mirror/release) o yönetiyor; bize yalnızca `EglBase` context'ini vermek kalıyor:
  *   `IdentifySdk.webRtcManager`.
@@ -89,6 +106,13 @@ import com.identify.sdk.ui.standard.agentcall.VideoRenderer
  * imzasını çözebilmek için `app/build.gradle.kts`'e `io.github.webrtc-sdk:android` eklendi;
  * `MySelfieScreen` için CameraX'te yapılanın aynısı (bkz. `docs/dependencies.md`).
  *
+ * ## Sonlandır kilidi (3.6.3+)
+ *
+ * Panelde Sonlandır kilidi kullanan kurulumlarda temsilci kararı kaydedince `isEndCallEnabled`
+ * `false` olur: müşteri görüşmeyi kendisi bitiremez, `endCall()` hiçbir şey göndermez. Bu ekran
+ * görüşmedeki kapat düğmesini pasifleştirir ve görüşme sürerken geri tuşunu yutar. Kilit ViewModel
+ * ömrü boyunca sürer; görüşme dışındaki düğmeler (cevapsız çağrıdaki "Çık") buna bağlanmaz.
+ *
  * [SampleUiProvider]'daki `AgentCallScreen(...)` override'ı bu ekranı kullanıyor.
  */
 @Suppress("UNUSED_PARAMETER")
@@ -96,6 +120,11 @@ import com.identify.sdk.ui.standard.agentcall.VideoRenderer
 fun MyAgentCallScreen(onNext: () -> Unit, onBack: () -> Unit) {
     val viewModel: AgentCallViewModel = viewModel(factory = SdkViewModelFactory)
     val state by viewModel.uiState.collectAsState()
+    // 3.6.3+: Panelin Sonlandır kilidi. Kilit yalnız görüşme sürerken uygulanır: kapat düğmesi
+    // pasifleşir, geri tuşu yutulur (yutulmazsa görüşme ekranı kapanırdı). Cevapsız çağrıdaki "Çık"
+    // buna bağlanmaz.
+    val isEndCallEnabled by viewModel.isEndCallEnabled.collectAsState()
+    BackHandler(enabled = state is AgentCallState.InCall && !isEndCallEnabled) {}
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
 
@@ -106,18 +135,76 @@ fun MyAgentCallScreen(onNext: () -> Unit, onBack: () -> Unit) {
         }
     }
 
+    // --- İzin kapısı (3.6.3+ hazır görüşme ekranıyla aynı davranış) ---
+    // Ekran açılınca kamera ve mikrofon izni istenir. Verilmezse "İzin Gerekli" penceresi çıkar;
+    // iki izin de eksikse pencereler sırayla gelir (önce kamera). "İptal Et" akışı bitirmez,
+    // kullanıcı beklemeye devam eder; izin hâlâ eksikse pencere uygulamaya her dönüşte yeniden çıkar.
+    var permissionAlertFor by remember { mutableStateOf<String?>(null) }
+    var permissionDeclined by remember { mutableStateOf(false) }
+    var waitingForSettings by remember { mutableStateOf(false) }
+    var permissionRequestInFlight by remember { mutableStateOf(false) }
+    var acceptAfterGrant by remember { mutableStateOf(false) }
+
+    fun nextMissingPermission(after: String? = null): String? {
+        val start = if (after == null) 0 else CALL_PERMISSIONS.indexOf(after) + 1
+        return CALL_PERMISSIONS.drop(start).firstOrNull {
+            ContextCompat.checkSelfPermission(context, it) != PackageManager.PERMISSION_GRANTED
+        }
+    }
+
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
-    ) { grants ->
-        if (grants.values.all { it }) viewModel.onAcceptCall()
+    ) {
+        permissionRequestInFlight = false
+        val missing = nextMissingPermission()
+        permissionAlertFor = missing
+        // Kabul düğmesinden gelen istekse görüşme izin verilince başlar. Çağrı bu arada düştüyse
+        // (temsilci vazgeçti) kabul edilmez.
+        if (missing == null && acceptAfterGrant && viewModel.uiState.value is AgentCallState.IncomingCall) {
+            viewModel.onAcceptCall()
+        }
+        acceptAfterGrant = false
+    }
+
+    // Aynı anda tek izin isteği: sistem ikinci isteği hemen boş sonuçla kapatır, o sonuç
+    // "reddedildi" sanılırdı.
+    fun requestCallPermissions() {
+        if (permissionRequestInFlight) return
+        val missing = CALL_PERMISSIONS.filter {
+            ContextCompat.checkSelfPermission(context, it) != PackageManager.PERMISSION_GRANTED
+        }
+        if (missing.isEmpty()) return
+        permissionRequestInFlight = true
+        permissionLauncher.launch(missing.toTypedArray())
+    }
+
+    LaunchedEffect(Unit) { requestCallPermissions() }
+
+    // Ayarlardan dönünce izin yeniden okunur; "İptal Et"ten sonra da uygulamaya her dönüşte.
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event != Lifecycle.Event.ON_RESUME) return@LifecycleEventObserver
+            if (waitingForSettings || (permissionDeclined && permissionAlertFor == null)) {
+                waitingForSettings = false
+                val next = nextMissingPermission()
+                permissionDeclined = next != null
+                permissionAlertFor = next
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
     fun acceptCall() {
-        val needed = arrayOf(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO)
-        val missing = needed.any {
-            ContextCompat.checkSelfPermission(context, it) != PackageManager.PERMISSION_GRANTED
+        if (nextMissingPermission() == null) {
+            viewModel.onAcceptCall()
+        } else {
+            // Kalıcı reddedilmiş izinde sistem penceresi açılmaz, sonuç hemen "reddedildi" döner;
+            // o zaman "İzin Gerekli" penceresi çıkar. İstek zaten sürüyorsa sonucu beklenir.
+            acceptAfterGrant = true
+            requestCallPermissions()
         }
-        if (missing) permissionLauncher.launch(needed) else viewModel.onAcceptCall()
     }
 
     Box(Modifier.fillMaxSize().background(Color(0xFF0B1120))) {
@@ -134,6 +221,7 @@ fun MyAgentCallScreen(onNext: () -> Unit, onBack: () -> Unit) {
                 onToggleMic = { viewModel.toggleMic() },
                 onSwitchCamera = { viewModel.switchCamera() },
                 onSetAudioDevice = { viewModel.setAudioDevice(it) },
+                isEndCallEnabled = isEndCallEnabled,
                 onEndCall = { viewModel.endCall() }
             )
 
@@ -172,6 +260,51 @@ fun MyAgentCallScreen(onNext: () -> Unit, onBack: () -> Unit) {
                 .padding(top = 64.dp)
         )
     }
+
+    // "İzin Gerekli" penceresi. Metinler SDK'nın dil dosyasından gelir; kendi strings.xml'inizdeki
+    // aynı anahtarla değiştirilebilir.
+    permissionAlertFor?.let { permission ->
+        AlertDialog(
+            // Dışarı dokunarak kapanmaz; iki düğmeden biri seçilir.
+            onDismissRequest = {},
+            title = { Text(stringResource(IdentifyR.string.permission_required_title)) },
+            text = {
+                Text(
+                    stringResource(
+                        if (permission == Manifest.permission.CAMERA) IdentifyR.string.camera_permission_denied
+                        else IdentifyR.string.mic_permission_denied
+                    )
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    permissionAlertFor = null
+                    waitingForSettings = openAppSettings(context)
+                    if (!waitingForSettings) permissionDeclined = true
+                }) { Text(stringResource(IdentifyR.string.permission_go_to_settings)) }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    val next = nextMissingPermission(after = permission)
+                    permissionAlertFor = next
+                    permissionDeclined = next == null
+                }) { Text(stringResource(IdentifyR.string.permission_cancel)) }
+            }
+        )
+    }
+}
+
+/** Görüşmenin istediği izinler, pencerelerin gösterileceği sırayla. */
+private val CALL_PERMISSIONS = listOf(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO)
+
+/** Uygulamanın sistem ayarlarındaki sayfasını açar; açılamazsa `false` döner. */
+private fun openAppSettings(context: Context): Boolean = try {
+    context.startActivity(
+        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
+    )
+    true
+} catch (_: ActivityNotFoundException) {
+    false
 }
 
 @Composable
@@ -221,7 +354,7 @@ private fun IncomingCallPanel(onAccept: () -> Unit) {
         )
         Spacer(Modifier.height(8.dp))
         Text(
-            "Görüşmeyi kabul ettiğinizde kamera ve mikrofon izni istenir.",
+            "Görüşme kamera ve mikrofonla yapılır; kabul etmek için iki izin de gerekir.",
             color = Color(0xFF94A3B8),
             style = MaterialTheme.typography.bodyMedium,
             textAlign = TextAlign.Center
@@ -243,6 +376,7 @@ private fun InCallPanel(
     onToggleMic: () -> Unit,
     onSwitchCamera: () -> Unit,
     onSetAudioDevice: (AudioDeviceType) -> Unit,
+    isEndCallEnabled: Boolean,
     onEndCall: () -> Unit
 ) {
     // EglBase context ve ses cihazı listesi SDK'nın WebRtcManager'ından gelir.
@@ -335,6 +469,7 @@ private fun InCallPanel(
                 icon = Icons.Default.CallEnd,
                 description = "Görüşmeyi bitir",
                 background = Color(0xFFDC2626),
+                enabled = isEndCallEnabled,
                 onClick = onEndCall
             )
         }
@@ -379,14 +514,16 @@ private fun CallControl(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     description: String,
     background: Color,
+    enabled: Boolean = true,
     onClick: () -> Unit
 ) {
     Box(
         modifier = Modifier
             .size(56.dp)
+            .alpha(if (enabled) 1f else 0.35f)
             .clip(CircleShape)
             .background(background)
-            .clickable(onClick = onClick),
+            .clickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
         Icon(icon, contentDescription = description, tint = Color.White)

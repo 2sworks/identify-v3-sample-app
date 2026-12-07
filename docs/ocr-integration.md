@@ -4,10 +4,11 @@
 1. [Genel Mimari](#genel-mimari)
 2. [Tarama Modları](#tarama-modları)
 3. [Upload Sırası ve Zamanlaması](#upload-sırası-ve-zamanlaması)
-4. [UiState — Erişilebilir Veriler](#uistate--erişilebilir-veriler)
-5. [Tarama Ekranı Parametreleri](#tarama-ekranı-parametreleri)
-6. [Sesli Yönlendirme Mesajları](#sesli-yönlendirme-mesajları)
-7. [Sıkça Sorulan Sorular](#sıkça-sorulan-sorular)
+4. [Arka Yüzde Anne ve Baba Adı](#arka-yüzde-anne-ve-baba-adı)
+5. [UiState — Erişilebilir Veriler](#uistate--erişilebilir-veriler)
+6. [Tarama Ekranı Parametreleri](#tarama-ekranı-parametreleri)
+7. [Sesli Yönlendirme Mesajları](#sesli-yönlendirme-mesajları)
+8. [Sıkça Sorulan Sorular](#sıkça-sorulan-sorular)
 
 ---
 
@@ -59,8 +60,9 @@ Kamera açılır
     │
     └─▶ [ARKA YÜZÜ YAKALA]
             ├─ MRZ parse edilir
+            ├─ 3.6.3+: Anne/baba adı okunmamışsa arka yüz reddedilir (bkz. Arka Yüzde Anne ve Baba Adı)
             ├─ INSTANT UPLOAD #3 → scanner_mrz_data (MRZ anahtar verisi)
-            └─ INSTANT UPLOAD #4 → idBack (MRZ ile birlikte)
+            └─ INSTANT UPLOAD #4 → idBack (MRZ ve anne/baba adıyla birlikte)
 ```
 
 **Toplam istek sayısı:** 4 ayrı HTTP isteği (ön + portre + MRZ verisi + arka)
@@ -122,6 +124,36 @@ Standard OCR comparison akışı:
 
 ---
 
+## Arka Yüzde Anne ve Baba Adı
+
+*3.6.3+.* Kimlik kartının arka yüzündeki anne adı ve baba adı varsayılan olarak okunur ve arka yüz
+yüklemesiyle sunucuya gider (`idMotherNameOcr`, `idFatherNameOcr`).
+
+- **Otomatik çekim** iki ad da okunmadan yapılmaz. Ad parmakla kapatılmışsa ya da okunamıyorsa
+  ekranda "Kimlik alanları okunamadı." uyarısı kalır.
+- **Manuel çekimde** ad okunamamışsa arka yüz reddedilir: kimlik olmayan nesnedeki gibi
+  `nonIdWarning` uyarısı gelir ("Anne adı okunamadı, geçersiz kimlik" / "Baba adı okunamadı,
+  geçersiz kimlik"; metin `nonIdWarningMessage`'da), yükleme yapılmaz, cihaz hata sayacı
+  (`setOcrExceptionCount`) bir artar ve kullanıcı arka yüzü yeniden çeker. Kendi ekranından
+  `DocumentScanViewModel.onBackCaptured`'ı çağıran entegrasyonda adlar verilen OCR metninden
+  okunur, aynı kural geçerlidir; yalnız MRZ satırlarını veriyorsanız ayarı kapatın.
+- Bu ret, "Kimlik alanları okunamadı." uyarısıyla aynı anahtarla (`SdkErrorKey.DOCUMENT_CONTENT_MISSING`)
+  bildirilir. `provideErrorMessageByKey` ile bu anahtara kendi metninizi verirseniz anne/baba adı
+  sebebi yerine o metin görünür; SDK'nın metni kalsın istiyorsanız bu anahtar için `null` döndürün.
+- Hologramlı kimlik (OVD) akışı etkilenmez.
+
+Anne/baba adının okunmasını istemeyen kurum ayarı kapatır:
+
+```kotlin
+SdkConfig.Builder(baseApiUrl, turnKey)
+    .setReadsParentNames(false)
+```
+
+Kapalıyken iki ad beklenmez ve okunmaz, sunucuya boş gider, kimlik bu yüzden reddedilmez. MRZ ve
+ön yüz eskisi gibi okunur.
+
+---
+
 ## UiState — Erişilebilir Veriler
 
 ### DocumentScanUiState (Standard OCR)
@@ -135,6 +167,8 @@ data class DocumentScanUiState(
     val guidanceMessage: String,       // Kameraya gösterilecek rehberlik mesajı
     val scanErrorMessage: String?,     // Hata mesajı (id_not_detected, alan okunamadı vb.)
     val comparisonWarning: String?,    // Form eşleşme uyarısı (1/3, 2/3 ...)
+    val nonIdWarning: Boolean,         // Kimlik algılanamadı; 3.6.3+ manuel çekimde anne/baba adı okunamadığında da
+    val nonIdWarningMessage: String?,  // nonIdWarning'in sebebi (3.6.1+)
     val isScanning: Boolean,
     val isUploading: Boolean,
     val manualFallbackEnabled: Boolean // Manuel çek butonu görünür mü
@@ -146,6 +180,7 @@ data class DocumentScanUiState(
 - `frontState == CaptureState.SUCCESS` → ön yüzün başarıyla işlendiğini göstermek
 - `scanErrorMessage` → özel hata UI'ı
 - `comparisonWarning` → kaç deneme kaldığını göstermek
+- `nonIdWarning` → ret penceresi; metni `nonIdWarningMessage`'dan gösterin
 
 ### OvdUiState
 

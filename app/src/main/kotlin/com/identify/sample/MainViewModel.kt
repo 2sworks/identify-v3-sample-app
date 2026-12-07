@@ -122,7 +122,7 @@ class MainViewModel(application: android.app.Application) : AndroidViewModel(app
     // Modül Yönetimi
     val allModules = listOf(
         "PREPARE", "ID_CARD", "ID_CARD_OVD", "MRZ_NFC", "LIVENESS",
-        "SPEECH", "ADDRESS", "SIGNATURE", "VIDEO_RECORDER", "SELFIE", "CALL_WAIT"
+        "SPEECH", "ADDRESS", "SIGNATURE", "VIDEO_RECORDER", "SELFIE", "SELFIE_WITH_LIVENESS", "CALL_WAIT"
     )
 
     private val _moduleOrder = MutableStateFlow(allModules)
@@ -155,7 +155,9 @@ class MainViewModel(application: android.app.Application) : AndroidViewModel(app
         }
 
         if (lastOrder != null) {
-            _moduleOrder.value = lastOrder.split(";").filter { it.isNotEmpty() }
+            // Eski sürümde kaydedilmiş sırada sonradan eklenen modüller yok; onlar listenin sonuna eklenir.
+            val saved = lastOrder.split(";").filter { it.isNotEmpty() && it in allModules }
+            _moduleOrder.value = saved + allModules.filterNot { it in saved }
         }
     }
 
@@ -416,6 +418,7 @@ private fun String.toSdkModule(): SdkModule? = when (this) {
     "SIGNATURE"      -> SdkModule.SIGNATURE
     "VIDEO_RECORDER" -> SdkModule.VIDEO_RECORD
     "SELFIE"         -> SdkModule.SELFIE
+    "SELFIE_WITH_LIVENESS" -> SdkModule.SELFIE_WITH_LIVENESS
     "CALL_WAIT"      -> SdkModule.AGENT_CALL
     else             -> null
 }

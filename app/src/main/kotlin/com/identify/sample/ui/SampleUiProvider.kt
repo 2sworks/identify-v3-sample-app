@@ -49,9 +49,9 @@ import com.identify.sdk.ui.standard.StandardUiProvider
  * ---
  * ## `standard.xxx(...)`'e delege etmek zorunlu mu?
  *
- * `SdkUiProvider`'ın hiçbir metodunda default implementasyon yok (hepsi `abstract`) — yani
- * interface'i implement ederken **17 metodun tamamına bir gövde yazmak derleme zorunluluğu**,
- * boş bırakamazsınız. Ama "bir gövde yazmak" ile "`standard.xxx(...)`'e delege etmek" aynı şey
+ * `SdkUiProvider`'ın 17 ekran metodu `abstract` — interface'i implement ederken **bu 17 metoda
+ * bir gövde yazmak derleme zorunluluğu**, boş bırakamazsınız (varsayılan gövdesi olan üç ekran
+ * için en alta bakın). Ama "bir gövde yazmak" ile "`standard.xxx(...)`'e delege etmek" aynı şey
  * değil, üç seçeneğiniz var:
  *
  * 1. `standard.xxx(...)`'e delege — o ekran SDK'nın varsayılan UI'ıyla render edilir (aşağıdaki
@@ -80,6 +80,10 @@ import com.identify.sdk.ui.standard.StandardUiProvider
  * ve yanlış konfigürasyon hemen fark edilir. (Bu demo'da 17 metodun tamamı `standard`'a delege
  * edildiği veya override edildiği için `error()` stub'a burada ihtiyaç yok — yukarıdaki sadece
  * gerçekten kullanılmayan bir modülünüz olduğunda uygulayacağınız pattern.)
+ *
+ * Varsayılan gövdesi olan üç ekran: `SelfieWithLivenessScreen`, `ResultFailureScreen` ve
+ * `ConnectionLostOverlay`. `SelfieWithLivenessScreen` override edilmezse SDK canlılık kontrollü
+ * selfie adımını atlar; bu demo onu `standard`'a delege ediyor.
  */
 class SampleUiProvider : SdkUiProvider {
     private val standard = StandardUiProvider()
@@ -119,6 +123,12 @@ class SampleUiProvider : SdkUiProvider {
         CustomSelfieScreen(onNext = onNext, onBack = onBack)
     }
 
+    // Canlılık kontrollü selfie hazır ekrana devredilir. Override edilmezse interface'teki varsayılan
+    // gövde hata logu düşüp bu adımı atlar.
+    @Composable
+    override fun SelfieWithLivenessScreen(onNext: () -> Unit, onBack: () -> Unit) =
+        standard.SelfieWithLivenessScreen(onNext, onBack)
+
     @Composable
     override fun PassportScreen(onNext: () -> Unit, onBack: () -> Unit) = standard.PassportScreen(onNext, onBack)
 
@@ -145,9 +155,6 @@ class SampleUiProvider : SdkUiProvider {
     // Özel — MyLivenessScreen'e bakın: SDK'nın gerçek LivenessViewModel'i (yüz analizi + adım adım
     // otomatik upload) kendi adım göstergemiz ve talimat panelimizle nasıl kullanılır, orada
     // gösteriliyor.
-    //
-    // SelfieWithLivenessScreen (SdkModule.SELFIE_WITH_LIVENESS) override edilmiyor: interface'te
-    // varsayılan gövdesi var, bu demo o modülü kullanmıyor.
     @Composable
     override fun LivenessScreen(onNext: () -> Unit, onBack: () -> Unit) {
         MyLivenessScreen(onNext = onNext, onBack = onBack)

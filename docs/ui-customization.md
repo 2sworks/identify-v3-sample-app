@@ -276,7 +276,7 @@ class FullCustomUiProvider : SdkUiProvider {
 
 ## Modül Seçimi ve Ekranların Tetiklenmesi
 
-`SdkUiProvider` implementasyonunuzda tanımlı 18 metod **sabittir** — hangi modülleri kullandığınızdan bağımsız olarak hepsini yazmak zorundasınız (derleme şartı). Tek istisna `SelfieWithLivenessScreen`'dir: geriye dönük uyumluluk için varsayılan bir gövdesi vardır, override etmezseniz derleme kırılmaz ama `SdkModule.SELFIE_WITH_LIVENESS` akışa dahil edildiğinde modül **atlanır** (uyarı loglanır). Ancak akış sırasında **gerçekte hangi ekranın çağrılacağı**, `SdkConfig.Builder().setCustomModules(List<SdkModule>)` ile verdiğiniz modül listesine bağlıdır. Bu listeye dahil etmediğiniz modüllerin ekranları hiçbir koşulda tetiklenmez.
+`SdkUiProvider` implementasyonunuzda 17 ekran metodu **sabittir** — hangi modülleri kullandığınızdan bağımsız olarak hepsini yazmak zorundasınız (derleme şartı). Varsayılan gövdesi olan üç ekran bunun dışındadır, override etmezseniz derleme kırılmaz: `SelfieWithLivenessScreen` override edilmezse `SdkModule.SELFIE_WITH_LIVENESS` akışa dahil edildiğinde modül **atlanır** (hata logu düşer); `ResultFailureScreen` SDK'nın hazır başarısız sonuç ekranını gösterir; `ConnectionLostOverlay` boştur, sunucu bağlantısı koptuğunda ekranın üstüne bir şey çizilmez. Ancak akış sırasında **gerçekte hangi ekranın çağrılacağı**, `SdkConfig.Builder().setCustomModules(List<SdkModule>)` ile verdiğiniz modül listesine bağlıdır. Bu listeye dahil etmediğiniz modüllerin ekranları hiçbir koşulda tetiklenmez.
 
 ### Her zaman çalışan ekranlar (modülden bağımsız)
 
@@ -510,7 +510,8 @@ val state by viewModel.uiState  // DocumentScanViewModel.DocumentScanUiState
 | `guidanceMessage` | `String` | Anlık kılavuz mesajı |
 | `scanErrorMessage` | `String?` | Hata açıklaması (`id_not_detected` vb.) |
 | `comparisonWarning` | `String?` | Form eşleşme uyarısı |
-| `nonIdWarning` | `Boolean` | Kimlik dışı nesne algılandı uyarısı |
+| `nonIdWarning` | `Boolean` | Kimlik algılanamadı uyarısı. *3.6.3+:* Manuel çekimde ya da `onBackCaptured`'da arka yüzde anne/baba adı okunamadığında da gelir (`setReadsParentNames`). Metni `nonIdWarningMessage`'dan gösterin. |
+| `nonIdWarningMessage` | `String?` | *3.6.1+.* `nonIdWarning`'in sebebi; SDK'nın dil dosyasından gelir, `provideErrorMessageByKey` uygulanmıştır. |
 | `manualFallbackEnabled` | `Boolean` | Manuel çek butonu aktif mi |
 | `isUploading` | `Boolean` | Upload sürüyor |
 | `canProceed` | `Boolean` | Her iki yüz hazır ve akış ilerleyebilir |
@@ -684,7 +685,7 @@ LaunchedEffect(state.outcome) {
 
 ```kotlin
 val viewModel: AgentCallViewModel = viewModel(factory = SdkViewModelFactory)
-val callState by viewModel.callState.collectAsState()  // AgentCallState (sealed)
+val uiState by viewModel.uiState.collectAsState()  // AgentCallState (sealed)
 ```
 
 | State | Açıklama |
@@ -694,6 +695,45 @@ val callState by viewModel.callState.collectAsState()  // AgentCallState (sealed
 | `AgentCallState.InCall(localTrack, remoteTrack, isMicEnabled, currentAudioDevice)` | Görüşme aktif |
 | `AgentCallState.ConnectionLost` | Bağlantı kesildi |
 | `AgentCallState.MissedCall` | Temsilci cevap vermedi |
+
+**Kamera ve mikrofon izni** *3.6.3+*
+
+Hazır görüşme ekranı açılınca kamera ve mikrofon iznini ister. İzin verilmezse ya da daha önce kalıcı reddedilmişse "İzin Gerekli" penceresi çıkar ("İptal Et" / "Ayarlara Git"); iki izin de eksikse pencereler sırayla gelir. "İptal Et" akışı bitirmez, kullanıcı beklemeye devam eder.
+
+Kendi görüşme ekranınızda bunu siz yaparsınız:
+
+- `onAcceptCall()` izin istemez ve izne bakmaz; izin yokken çağrılırsa görüşme başlar ama temsilciye görüntü ve ses gitmez. Önce izni alın, sonra çağırın.
+- Kalıcı reddedilmiş izinde Android sistem penceresini göstermez, istek hemen "reddedildi" döner. Uyarı penceresi olmadan kabul düğmesi sessizce hiçbir şey yapmaz.
+- Cevap ekranı gizli projede (`hide_call_answer_screen`) izin yoksa çağrı kendiliğinden kabul edilmez; ekrana `AgentCallState.IncomingCall` gelir, kullanıcı izni verip kabul düğmesine (`onAcceptCall`) basar.
+- Pencere metinleri SDK'da hazır: `permission_required_title`, `camera_permission_denied`, `mic_permission_denied`, `permission_go_to_settings`, `permission_cancel`.
+
+Örnek: [`MyAgentCallScreen.kt`](../app/src/main/kotlin/com/identify/sample/ui/MyAgentCallScreen.kt).
+
+**Panelin Sonlandır kilidi (`isEndCallEnabled`)** *3.6.3+*
+
+Sunucuda `AGENT_STATUS_SELECTION_BLOCKING=1` olan kurulumlarda temsilci kararı kaydedince panel Sonlandır kilidini gönderir. Kilit gelince müşteri görüşmeyi kendisi bitiremez; görüşmeyi temsilci statü seçip kendisi bitirir.
+
+| Üye | Tip | Açıklama |
+|-----|-----|----------|
+| `isEndCallEnabled` | `StateFlow<Boolean>` | `false`: müşteri görüşmeyi bitiremez. Varsayılan `true`. |
+
+- Kilitliyken `endCall()` panele hiçbir şey göndermez; gönderseydi panel kayıtlı kararı "müşteri sonlandırdı" statüsüyle ezerdi.
+- Kilit görüşme ekranı ViewModel'inin ömrü boyunca sürer (aynı ekranda gelen sonraki görüşmede de); yeni KYC oturumunda yeni ViewModel açık başlar.
+- Kilit yalnız görüşme sürerken (`AgentCallState.InCall`) uygulanır: kapat düğmesi pasif olur, geri tuşu yutulur. Görüşme dışındaki düğmeleri (ör. beklemedeki çıkış) `isEndCallEnabled`'a bağlamayın; görüşme dışında akıştan çıkarmak için `IdentifySdk.close()` kullanın.
+
+```kotlin
+val state by viewModel.uiState.collectAsState()
+val isEndCallEnabled by viewModel.isEndCallEnabled.collectAsState()
+val locked = state is AgentCallState.InCall && !isEndCallEnabled   // kilit yalnız görüşme sürerken
+
+BackHandler(enabled = locked) {}   // kilitliyken geri tuşu yutulur
+
+if (state is AgentCallState.InCall) {
+    Button(onClick = { viewModel.endCall() }, enabled = isEndCallEnabled) {
+        Text("Görüşmeyi bitir")
+    }
+}
+```
 
 ---
 
@@ -709,10 +749,12 @@ val viewModel: AddressViewModel = viewModel(factory = SdkViewModelFactory)
 | `selectedFileUri` | `State<Uri?>` | Seçilen belge URI'ı |
 | `selectedFileType` | `State<String?>` | `"pdf"` veya `"image"` |
 | `isLoading` | `State<Boolean>` | Upload sürüyor |
-| `error` | `State<String?>` | Hata mesajı |
+| `error` | `State<String?>` | Hata mesajı: sunucu ya da bağlantı hatası veya kabul edilmeyen dosya. Dosya seçilince ya da kaldırılınca ve Devam'a yeniden basılınca temizlenir. Hazır ekran butonun üstünde gösterir |
 | `canContinue` | `State<Boolean>` | Adres + dosya seçildi ve yükleme yok |
 
-**Public Metodlar:** `onAddressChanged(text)`, `onFileSelected(uri, type)`, `onContinueClicked()`
+**Public Metodlar:** `onAddressChanged(text)`, `onFileSelected(uri, type)`, `onClearFile()`, `onContinue(context, onSuccess)`
+
+*3.6.3+:* `onContinue` dosyayı arka planda okur; yükleme gövdesi de arka planda hazırlanır. Boyut sınırı yalnız PDF'te var: PDF olduğu gibi (base64, ~4/3 büyüyerek) gönderildiği için 15 MB'den büyüğü reddedilir: boyutu biliniyorsa dosya hiç okunmaz, bilinmiyorsa okuma sınırda kesilir. Sunucunun gövde sınırı (`request_max_body_size`, N MB) daha darsa PDF sınırı base64 payı düşülmüş değerdir: (3N−1)/4 MB, ör. 8 → 5 MB. Görselde boyut sınırı yok: en uzun kenarı 600 px olacak şekilde ölçeklenip (küçük görsel büyütülür) JPEG olarak gönderilir, büyük fotoğraf da tam çözünürlükte belleğe alınmaz. Çözülemeyen görsel (TIFF, bozuk dosya) ve okunamayan dosya yüklenmez. Her ret `error`'a yazılır ve `UNEXPECTED_ERROR` anahtarıyla bildirilir. Kendi ekranınızda `error`'ı gösterin. Hazır ekranın galeri seçicisi yalnız JPEG, PNG, WEBP ve Android 9 ve üstünde HEIC/HEIF ister; kendi dosya seçicinizde TIFF sunmayın: Android TIFF çözemez. Yükleme sürerken ekrandan çıkılırsa (istek iptali) hata bildirilmez.
 
 ---
 
