@@ -360,6 +360,8 @@ ImageAnalysis.Builder().build().also {
 }
 ```
 
+*3.6.3+:* Kendi `SelfieWithLivenessScreen`'inizi yazdıysanız ve video kaydı açıksa (`setSelfieWithLivenessVideoEnabled(true)` ve sunucuda `liveness_recording`), `viewModel.videoCapture`'ı (`VideoCapture<Recorder>?`) önizleme ve analizle aynı `bindToLifecycle` çağrısına ekleyin; kayıt kapalıyken `null`'dır. Eklemezseniz selfie videosuz gider. Cihaz üçünü birlikte açamazsa videosuz yeniden bağlayıp `viewModel.onVideoCaptureUnavailable(e)` çağırın; akış videosuz devam eder.
+
 ---
 
 ## ViewModel State Detayları
@@ -695,6 +697,56 @@ val uiState by viewModel.uiState.collectAsState()  // AgentCallState (sealed)
 | `AgentCallState.InCall(localTrack, remoteTrack, isMicEnabled, currentAudioDevice)` | Görüşme aktif |
 | `AgentCallState.ConnectionLost` | Bağlantı kesildi |
 | `AgentCallState.MissedCall` | Temsilci cevap vermedi |
+
+**İşaret dili tercihi ve "temsilci yok" penceresi**
+
+Sunucu işaret dili tercihini müşteri kuyruğa girdiği anda okur; tercih kuyruğa girmeden **önce** sorulur. Hazır ekranlar (`StandardUiProvider`) bu adımı ve pencereyi kendisi gösterir. Tamamen özel `AgentCallScreen` yazdıysanız:
+
+| Üye | Tip | Açıklama |
+|-----|-----|----------|
+| `isSignLanguageEnabled` | `Boolean` | `setSignLanguageEnabled(...)` değeri. `false` ise tercih sunulmaz. |
+| `claimPreCallStep()` | fonksiyon | Kuyruk öncesi adımı ekranınızın göstereceğini bildirir. İlk composition'da çağrılmalı; çağrılmazsa SDK 300 ms sonra müşteriyi tercihsiz (`sign_language=false`) kuyruğa alır. |
+| `isQueueJoined` | `StateFlow<Boolean>` | Müşteri kuyruğa alındı mı. `false` iken tercih adımını gösterin. Tercih kapalıyken baştan `true`'dur. |
+| `signLanguageRequested` | `StateFlow<Boolean>` | Kullanıcının "işaret dili bilen temsilci istiyorum" tercihi. |
+| `setSignLanguageRequested(Boolean)` | fonksiyon | Tercihi saklar. |
+| `joinQueue()` | fonksiyon | Müşteriyi kuyruğa alır; tercih o anda sunucuya gider. |
+| `noSignLanguageAgent` | `StateFlow<Boolean>` | *3.6.3+.* Sunucu, projede çevrimiçi işaret dili bilen temsilci olmadığını bildirdi. Yalnız tercih açıkken ve müşteri kuyrukta beklerken `true` olur; `true` iken bekleme ekranının üstünde tek düğmeli bir pencere gösterin. Temsilci ararsa ya da bağlantı koparsa kendiliğinden `false` olur. |
+| `onNoSignLanguageAgentConfirmed()` | fonksiyon | *3.6.3+.* Penceredeki "Tamam". SDK kapanır, uygulamaya `onIdentifyCancelled` gelir; sebep `IdentifySdk.result.module("AGENT_CALL")?.reason` (`ModuleFailureReason.NO_SIGN_LANGUAGE_AGENT`). |
+
+```kotlin
+val viewModel: AgentCallViewModel = viewModel(factory = SdkViewModelFactory)
+remember(viewModel) {
+    viewModel.claimPreCallStep()
+    viewModel
+}
+val uiState by viewModel.uiState.collectAsState()
+val isQueueJoined by viewModel.isQueueJoined.collectAsState()
+val noAgent by viewModel.noSignLanguageAgent.collectAsState()
+
+when (uiState) {
+    is AgentCallState.Waiting -> if (isQueueJoined) {
+        // Bekleme ekranınız
+        if (noAgent) {
+            AlertDialog(
+                onDismissRequest = {},  // yalnız "Tamam" kapatsın
+                text = { Text(stringResource(com.identify.sdk.R.string.call_no_sign_language_agent)) },
+                confirmButton = {
+                    TextButton(onClick = viewModel::onNoSignLanguageAgentConfirmed) {
+                        Text(stringResource(com.identify.sdk.R.string.ok))
+                    }
+                }
+            )
+        }
+    } else {
+        // Tercihi sorun: setSignLanguageRequested(...), ardından "Devam"da joinQueue()
+    }
+    else -> {
+        // Gelen arama, görüşme, kopma ve cevapsız çağrı ekranlarınız
+    }
+}
+```
+
+Pencere metni SDK'nın dil dosyasındadır (`call_no_sign_language_agent`); kendi metninizi aynı anahtarla kendi `strings.xml` dosyalarınızda verebilirsiniz. `noSignLanguageAgent`'ı okumayan özel ekranda pencere çıkmaz, müşteri kuyrukta beklemeye devam eder. Çalışan örnek: `MyAgentCallScreen.kt`.
 
 **Kamera ve mikrofon izni** *3.6.3+*
 

@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -38,6 +39,8 @@ import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -63,6 +66,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -106,6 +110,20 @@ import com.identify.sdk.ui.standard.agentcall.VideoRenderer
  * imzasını çözebilmek için `app/build.gradle.kts`'e `io.github.webrtc-sdk:android` eklendi;
  * `MySelfieScreen` için CameraX'te yapılanın aynısı (bkz. `docs/dependencies.md`).
  *
+ * ## İşaret dili (3.6.3+)
+ *
+ * - **Tercih bu ekranda sorulur.** `claimPreCallStep()` ilk composition'da çağrılır. Müşteri
+ *   "Devam"a basınca `joinQueue()` ile kuyruğa girer, tercih sunucuya o anda gider. Tercih
+ *   kapalıysa (`setSignLanguageEnabled(false)`) `isQueueJoined` baştan `true` olur, adım hiç
+ *   görünmez. `claimPreCallStep()` çağrılmazsa SDK 300 ms sonra müşteriyi tercihsiz kuyruğa alır.
+ * - **İşaret dili bilen temsilci yoksa** sunucu bunu bildirir, `noSignLanguageAgent` `true` olur.
+ *   Penceredeki "Tamam" `onNoSignLanguageAgentConfirmed()`'ı çağırır: SDK kapanır, uygulamaya
+ *   `onIdentifyCancelled` gelir. Sebep `IdentifySdk.result.module("AGENT_CALL")?.reason` ile
+ *   okunur (`ModuleFailureReason.NO_SIGN_LANGUAGE_AGENT`). Temsilci ararsa ya da bağlantı koparsa
+ *   bayrak kendiliğinden `false` olur, pencere kapanır.
+ * - Metinler SDK'nın dil dosyasından gelir. Kendi metninizi aynı anahtarla kendi
+ *   `strings.xml`'inizde verebilirsiniz.
+ *
  * ## Sonlandır kilidi (3.6.3+)
  *
  * Panelde Sonlandır kilidi kullanan kurulumlarda temsilci kararı kaydedince `isEndCallEnabled`
@@ -119,7 +137,16 @@ import com.identify.sdk.ui.standard.agentcall.VideoRenderer
 @Composable
 fun MyAgentCallScreen(onNext: () -> Unit, onBack: () -> Unit) {
     val viewModel: AgentCallViewModel = viewModel(factory = SdkViewModelFactory)
+    // Kuyruk öncesi işaret dili adımını bu ekran gösterecek; ilk composition'da bildirilmeli.
+    // remember'ın Unit dönmesi lint hatası olduğundan blok viewModel'i geri veriyor.
+    remember(viewModel) {
+        viewModel.claimPreCallStep()
+        viewModel
+    }
     val state by viewModel.uiState.collectAsState()
+    val isQueueJoined by viewModel.isQueueJoined.collectAsState()
+    val signLanguageRequested by viewModel.signLanguageRequested.collectAsState()
+    val noSignLanguageAgent by viewModel.noSignLanguageAgent.collectAsState()
     // 3.6.3+: Panelin Sonlandır kilidi. Kilit yalnız görüşme sürerken uygulanır: kapat düğmesi
     // pasifleşir, geri tuşu yutulur (yutulmazsa görüşme ekranı kapanırdı). Cevapsız çağrıdaki "Çık"
     // buna bağlanmaz.
@@ -209,10 +236,23 @@ fun MyAgentCallScreen(onNext: () -> Unit, onBack: () -> Unit) {
 
     Box(Modifier.fillMaxSize().background(Color(0xFF0B1120))) {
         when (val current = state) {
-            is AgentCallState.Waiting -> WaitingPanel(
-                queuePosition = current.queuePosition,
-                estimatedWaitTimeMinutes = current.estimatedWaitTimeMinutes
-            )
+            is AgentCallState.Waiting -> if (isQueueJoined) {
+                WaitingPanel(
+                    queuePosition = current.queuePosition,
+                    estimatedWaitTimeMinutes = current.estimatedWaitTimeMinutes
+                )
+                // İşaret dili bilen temsilci yok bildirimi yalnız kuyrukta beklerken çizilir.
+                if (noSignLanguageAgent) {
+                    NoSignLanguageAgentDialog(onConfirm = viewModel::onNoSignLanguageAgentConfirmed)
+                }
+            } else {
+                // Kuyruk öncesi adım: tercih alınır, "Devam" ile kuyruğa girilir.
+                PreCallPanel(
+                    signLanguageRequested = signLanguageRequested,
+                    onSignLanguageChanged = { viewModel.setSignLanguageRequested(it) },
+                    onContinue = { viewModel.joinQueue() }
+                )
+            }
 
             is AgentCallState.IncomingCall -> IncomingCallPanel(onAccept = { acceptCall() })
 
@@ -337,6 +377,85 @@ private fun WaitingPanel(queuePosition: Int, estimatedWaitTimeMinutes: Int) {
             )
         }
     }
+}
+
+@Composable
+private fun PreCallPanel(
+    signLanguageRequested: Boolean,
+    onSignLanguageChanged: (Boolean) -> Unit,
+    onContinue: () -> Unit
+) {
+    Column(
+        modifier = Modifier.fillMaxSize().padding(32.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(
+            stringResource(IdentifyR.string.module_agent_call),
+            color = Color.White,
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            stringResource(IdentifyR.string.wait_for_calling_desc),
+            color = Color(0xFF94A3B8),
+            style = MaterialTheme.typography.bodyMedium,
+            textAlign = TextAlign.Center
+        )
+        Spacer(Modifier.height(24.dp))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .toggleable(
+                    value = signLanguageRequested,
+                    role = Role.Checkbox,
+                    onValueChange = onSignLanguageChanged
+                )
+                .padding(vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Checkbox(
+                checked = signLanguageRequested,
+                onCheckedChange = null,
+                colors = CheckboxDefaults.colors(
+                    checkedColor = Color(0xFF60A5FA),
+                    uncheckedColor = Color(0xFFCBD5E1),
+                    checkmarkColor = Color.Black
+                )
+            )
+            Spacer(Modifier.width(12.dp))
+            Text(
+                stringResource(IdentifyR.string.sign_checkbox_text),
+                color = Color.White,
+                style = MaterialTheme.typography.bodyMedium
+            )
+        }
+        Spacer(Modifier.height(28.dp))
+        Button(
+            onClick = onContinue,
+            modifier = Modifier.fillMaxWidth().height(50.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF60A5FA))
+        ) {
+            Text(stringResource(IdentifyR.string.continue_text), color = Color.Black, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+/**
+ * İşaret dili bilen temsilci yok bildirimi. Geri tuşu ve dışarı dokunuş kapatmaz; "Tamam" akışı
+ * sonlandırır: SDK kapanır, uygulamaya `onIdentifyCancelled` gelir.
+ */
+@Composable
+private fun NoSignLanguageAgentDialog(onConfirm: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = { /* Kullanıcı "Tamam"a basmadan kapatamaz */ },
+        text = { Text(stringResource(IdentifyR.string.call_no_sign_language_agent)) },
+        confirmButton = {
+            TextButton(onClick = onConfirm) { Text(stringResource(IdentifyR.string.ok)) }
+        }
+    )
 }
 
 @Composable

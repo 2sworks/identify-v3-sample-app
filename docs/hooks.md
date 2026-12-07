@@ -159,6 +159,21 @@ val hooks = SdkHooks().apply {
 
 Her yeni handshake başladığında (akış baştan başlatıldığında) bu sinyal otomatik sıfırlanır — önceki bir akıştan kalan durum yeni akışı etkilemez.
 
+*3.6.3+:* İşaret dili bilen temsilci olmadığı için kullanıcının bekleme ekranındaki pencerede "Tamam"a basması da buraya düşer. Bu çıkışı ayırt etmek için sebebe bakın:
+
+```kotlin
+onIdentifyCancelled = {
+    val reason = IdentifySdk.result.module("AGENT_CALL")?.reason
+    if (reason == ModuleFailureReason.NO_SIGN_LANGUAGE_AGENT) {
+        // işaret dili bilen temsilci yoktu; ör. "daha sonra tekrar deneyin" ekranı
+    } else {
+        // kullanıcı akıştan çıktı veya host IdentifySdk.close() çağırdı
+    }
+}
+```
+
+`ModuleFailureReason` üzerinde `else` dalı olmayan bir `when` yazdıysanız 3.6.3'e geçerken `NO_SIGN_LANGUAGE_AGENT` dalını ya da `else` eklemeniz gerekir; aksi halde kod derlenmez.
+
 ---
 
 ### provideErrorMessage

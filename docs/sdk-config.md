@@ -119,11 +119,13 @@ SdkConfig.Builder(baseUrl, turnKey)
 | `setLanguage(SdkLanguage)` | `SdkLanguage.TR` | SDK ekranlarının dili: `TR`, `EN`, `DE`, `AZ`, `RU` (*3.6.2+.*). |
 | `setNetworkQualityIndicatorEnabled(Boolean)` | `true` | *3.6.2+.* Görüntülü görüşmede bağlantı kalitesi simgesi ve bağlantı zayıflayınca bir kez gösterilen "Bağlantınız zayıf" uyarısı. Kendi görüşme ekranınızda durumu `SdkHooks.onNetworkQualityChanged` ile alabilirsiniz. |
 | `setPipEnabled(Boolean)` | `false` | *3.6.2+.* Görüntülü görüşmede resim içinde resim (PiP). Yalnız canlı görüşme sırasında çalışır; PiP penceresindeki X görüşmeyi sonlandırmaz, görüşme bitince pencere tam ekrana döner. |
+| `setSignLanguageEnabled(Boolean)` | `true` | Görüntülü görüşme öncesinde "işaret dili bilen temsilci istiyorum" tercihi. Hazır ekranlarda sıraya girmeden önce sorulur; `false` verilirse adım atlanır ve sunucuya her zaman `sign_language=false` gider. *3.6.3+:* İşaret dili isteyen müşteri beklerken projede çevrimiçi işaret dili bilen temsilci olmadığını sunucu bildirdiğinde bekleme ekranında bilgi penceresi çıkar; "Tamam" ile akış kapanır ve `onIdentifyCancelled` gelir (sebep `ModuleFailureReason.NO_SIGN_LANGUAGE_AGENT`). Pencere için sunucunun 2.6.0.1 ya da üstü olması gerekir; daha eski sunucuda müşteri eskisi gibi bekler. Yalnız pencereyi kapatan ayrı bir ayar yoktur. Kendi görüşme ekranınız için bkz. [ui-customization.md](ui-customization.md#agentcallviewmodel). |
 | `setNfcDependency(NfcDependency)` | `null` | `idCard` modülü aktif değilse ve MRZ verisi belge taramasından elde edilemiyorsa NFC okuma için gereken MRZ verisini (belge no, doğum tarihi, son geçerlilik tarihi) client'tan sağlar. |
 | `setAddressDocumentListener(AddressDocumentListener)` | `null` | Adres doğrulama modülünde belge olaylarını dinlemek için. |
 | `setSnapshotMessage(String)` | `null` (varsayılan "Ekran görüntüsü alındı") | Canlı görüşmede agent ekran görüntüsü aldığında gösterilecek toast mesajı. |
 | `setLivenessConfig(LivenessConfig)` | `LivenessConfig()` | Canlılık tespiti (liveness) modülü ayarları. |
 | `setLivenessListener(LivenessListener)` | `null` | Liveness olaylarını dinlemek için. |
+| `setSelfieWithLivenessVideoEnabled(Boolean)` | `false` | *3.6.3+.* Canlılık kontrollü selfie modülünde (`SdkModule.SELFIE_WITH_LIVENESS`) deneme videosunun kaydedilip yüklenmesine uygulamanın izni. Video ancak sunucunun `liveness_recording` ayarı da açıksa kaydedilir ve panelde müşteri detayındaki kayıtlarda görünür; kapalıyken selfie yalnız fotoğrafla gider. Müşterinin onayını kendi ekranınızda, akışı başlatmadan önce alın; ayar akış sürerken değiştirilemez. Kendi `SelfieWithLivenessScreen`'inizi yazdıysanız bkz. [ui-customization.md](ui-customization.md#ekran-başına-viewmodel-referansı). |
 
 ---
 
